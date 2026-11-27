@@ -45,7 +45,16 @@ _RE_COMPANY = re.compile(r"(Inc\.?|Ltd\.?|Corp\.?)$", re.IGNORECASE)
 _RE_YEAR = re.compile(r"^\d{4}$")
 _RE_FILENAME_TS = re.compile(r"\[(\d{14})\]")
 _RE_TITLE_WORD = re.compile(r"[A-Za-z]+('[A-Za-z]+)*")
-_RE_MC = re.compile(r"\b(Mc|Mac)([a-z])(?=[a-z]{2,})")
+# Mc: always capitalize the next letter (McKay, McDonald).
+# Mac: only when 4+ letters follow (MacDonald, MacLeod), so short names
+# like Mackey, Macey, Mackie stay as-is.
+_RE_MC = re.compile(r"\b(Mc)([a-z])(?=[a-z]{2,})|\b(Mac)([a-z])(?=[a-z]{3,})")
+# Non-Scottish names starting with "Mac" that must not get an inner capital.
+# Matched as word prefixes, so "Machad" covers Machado/Machada, etc.
+_MAC_EXCEPTIONS = (
+    "Machad", "Macias", "Machin", "Maced", "Machu", "Macario", "Macchi",
+    "Maciel", "Macek", "Macedonia", "Machiavel", "Macaul",
+)
 _RE_O_APOSTROPHE = re.compile(r"\bO'([a-z])")
 _RE_HYPHEN = re.compile(r"-([a-z])")
 _RE_BC_COMPANY = re.compile(r"(\b\d{7}\s+)Bc(\s+Ltd)", re.IGNORECASE)
@@ -353,9 +362,17 @@ PFX_ARCHIVING = "Archiving PDFs:  "
 # ═══════════════════════════════════════════════════════════════════
 
 
+def _mc_replace(m: re.Match) -> str:
+    if m.group(1):  # Mc
+        return m.group(1) + m.group(2).upper()
+    if m.string.startswith(_MAC_EXCEPTIONS, m.start()):
+        return m.group(0)
+    return m.group(3) + m.group(4).upper()
+
+
 def _title(s: str) -> str:
     s = _RE_TITLE_WORD.sub(lambda m: m.group(0).capitalize(), s)
-    s = _RE_MC.sub(lambda m: m.group(1) + m.group(2).upper(), s)
+    s = _RE_MC.sub(_mc_replace, s)
     s = _RE_O_APOSTROPHE.sub(lambda m: "O'" + m.group(1).upper(), s)
     s = _RE_HYPHEN.sub(lambda m: "-" + m.group(1).upper(), s)
     s = _RE_BC_COMPANY.sub(lambda m: m.group(1) + "BC" + m.group(2), s)
@@ -372,8 +389,25 @@ def safe_filename(name: str) -> str:
     return _sanitise(name)
 
 
-def _is_company_name(name: str) -> bool:
-    return bool(_RE_COMPANY.search(name))
+_ICBC_NAME_MAX_LEN = 27
+_COMPANY_SUFFIX_WORDS = ("corporation", "incorporated", "limited")
+
+
+def _is_company_name(name: str, *, truncated: bool = False) -> bool:
+    if _RE_COMPANY.search(name):
+        return True
+    parts = name.split()
+    if len(parts) < 2:
+        return False
+    last = parts[-1].lower()
+    if last in _COMPANY_SUFFIX_WORDS:
+        return True
+    # ICBC cuts names at 27 chars, so "Corporation" may appear as "Corpor", "Corporat", ...
+    return (
+        truncated
+        and len(last) >= 4
+        and any(w.startswith(last) for w in _COMPANY_SUFFIX_WORDS)
+    )
 
 
 def _format_insured_name(
@@ -383,6 +417,7 @@ def _format_insured_name(
     has_bcdl_string: bool = False,
     has_bcdl_number: bool = False,
 ) -> str:
+    truncated = len(name.strip()) >= _ICBC_NAME_MAX_LEN
     name = _title(_sanitise(name))
     parts = name.split()
 
@@ -397,14 +432,14 @@ def _format_insured_name(
             return f"Estate Of {reversed_rest}"
         return name
 
-    if (lessor or not has_bcdl_string) and _is_company_name(name):
+    if (lessor or not has_bcdl_string) and _is_company_name(name, truncated=truncated):
         return name
 
     if len(parts) == 1:
         return name
 
     if (has_bcdl_number or not has_bcdl_string) and len(parts) >= 4:
-        if _is_company_name(name):
+        if _is_company_name(name, truncated=truncated):
             return name
         second = parts[1].lower()
         is_chinese = parts[0].lower() in _CHINESE_SURNAMES

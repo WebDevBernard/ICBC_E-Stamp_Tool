@@ -136,7 +136,7 @@ Also verify:
 
 ### ❓ Where is the stamped copy folder?
 
-The stamped copy folder named **ICBC E-Stamp Copies** appears on your Desktop, or inside the script folder if your Desktop is synced with OneDrive.
+The stamped copy folder named **ICBC E-Stamp Copies** appears on your Desktop.
 
 > The script checks the **10 most recently modified PDFs** in the Downloads folder.
 
