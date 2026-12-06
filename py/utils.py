@@ -7,7 +7,7 @@ import time
 
 from io import BytesIO
 
-import fitz
+import pymupdf
 import openpyxl
 import pymupdf_fonts
 
@@ -148,9 +148,9 @@ ICBC_PATTERNS: "RegexPatterns" = {
 }
 
 PAGE_RECTS: "PageRects" = {
-    "timestamp": fitz.Rect(409.979, 63.8488, 576.0, 83.7455),
-    "producer": fitz.Rect(198.0, 752.729736328125, 255.011, 769.977),
-    "customer_copy": fitz.Rect(498.438, 751.953, 578.181, 769.977),
+    "timestamp": pymupdf.Rect(409.979, 63.8488, 576.0, 83.7455),
+    "producer": pymupdf.Rect(198.0, 752.729736328125, 255.011, 769.977),
+    "customer_copy": pymupdf.Rect(498.438, 751.953, 578.181, 769.977),
 }
 
 
@@ -185,8 +185,8 @@ class RegexPatterns(TypedDict, total=False):
 
 
 class PageRects(TypedDict, total=False):
-    timestamp: fitz.Rect
-    producer: fitz.Rect
+    timestamp: pymupdf.Rect
+    producer: pymupdf.Rect
 
 
 # ═══════════════════════════════════════════════════════════════════
@@ -635,7 +635,7 @@ def _extract_base_fields(
 
 
 def _extract_stamping_fields(
-    doc: fitz.Document,
+    doc: pymupdf.Document,
     text: str,
     patterns: RegexPatterns,
 ) -> dict:
@@ -706,7 +706,7 @@ def _process_one_pdf(
     config_agency_number: str | None,
 ) -> tuple[Path, str, ICBCDocument | None, str | None]:
     try:
-        with fitz.open(pdf_path) as doc:
+        with pymupdf.open(pdf_path) as doc:
             if doc.page_count == 0:
                 return pdf_path, "non_icbc", None, None
 
@@ -1234,8 +1234,8 @@ def _render_text_png(
 
 
 def _insert_text_image(
-    page: fitz.Page,
-    rect: fitz.Rect,
+    page: pymupdf.Page,
+    rect: pymupdf.Rect,
     text: str,
     fontname: str,
     fontsize: float,
@@ -1265,7 +1265,7 @@ def _insert_text_image(
     x0 += offset_x
     y0 += offset_y
 
-    image_rect = fitz.Rect(
+    image_rect = pymupdf.Rect(
         x0,
         y0,
         x0 + w,
@@ -1305,10 +1305,10 @@ def find_existing_timestamps(
 
 
 def validation_stamp(
-    doc: fitz.Document,
+    doc: pymupdf.Document,
     document: ICBCDocument,
     ts_dt: datetime,
-) -> fitz.Document:
+) -> pymupdf.Document:
 
     for page_num, (
         x0,
@@ -1320,7 +1320,7 @@ def validation_stamp(
         page = doc[page_num]
 
         # Keep the detected rectangle exactly as found.
-        agency_rect = fitz.Rect(
+        agency_rect = pymupdf.Rect(
             x0,
             y0,
             x1,
@@ -1346,7 +1346,7 @@ def validation_stamp(
         # Date
         # ----------------------------------------------------------
 
-        date_rect = fitz.Rect(
+        date_rect = pymupdf.Rect(
             x0,
             y0,
             x1,
@@ -1373,10 +1373,10 @@ def validation_stamp(
 
 
 def stamp_time_of_validation(
-    doc: fitz.Document,
+    doc: pymupdf.Document,
     document: ICBCDocument,
     ts_dt: datetime,
-) -> fitz.Document:
+) -> pymupdf.Document:
 
     if ts_dt.hour < 12:
         am_pm_offset = TIME_OF_VALIDATION_AM_OFFSET
@@ -1392,7 +1392,7 @@ def stamp_time_of_validation(
 
         page = doc[page_num]
 
-        time_rect = fitz.Rect(
+        time_rect = pymupdf.Rect(
             x0,
             y0,
             x1,
@@ -1426,7 +1426,7 @@ def stamp_time_of_validation(
 
 
 def save_batch_copy(
-    doc: fitz.Document,
+    doc: pymupdf.Document,
     document: ICBCDocument,
     output_folder: Path,
 ) -> Path:
@@ -1457,7 +1457,7 @@ def save_batch_copy(
 
 
 def save_customer_copy(
-    doc: fitz.Document,
+    doc: pymupdf.Document,
     document: ICBCDocument,
     output_folder: Path,
 ) -> Path:

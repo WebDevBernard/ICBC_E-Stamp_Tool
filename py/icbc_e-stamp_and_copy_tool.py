@@ -1,4 +1,4 @@
-import fitz
+import pymupdf
 import timeit
 import time
 import openpyxl
@@ -131,7 +131,7 @@ def icbc_e_stamp_tool() -> None:
         ts_dt = datetime.strptime(document.transaction_timestamp, "%Y%m%d%H%M%S")
 
         try:
-            with fitz.open(path) as doc:
+            with pymupdf.open(path) as doc:
                 doc = validation_stamp(doc, document, ts_dt)
                 doc = stamp_time_of_validation(doc, document, ts_dt)
                 save_batch_copy(doc, document, STAMP_OUTPUT_FOLDER)
